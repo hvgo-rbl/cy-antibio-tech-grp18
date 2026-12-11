@@ -1,62 +1,80 @@
-# ==============================================================================
-# IMPORTATION DES MODULES
-# ==============================================================================
-import os                      # Permet de créer les dossiers de sortie ('output/', 'images/') proprement
-import glob                    # Permet de rechercher automatiquement les fichiers CSV dans le dossier 'input/'
-import math                    # Permet de calculer le logarithme en base 10 (math.log10) des quantités de bactéries
-import random                  # Permet de générer un léger décalage horizontal aléatoire (jitter) pour les points
-import matplotlib.pyplot as plt  # Bibliothèque graphique principale pour créer et sauvegarder les 3 graphiques
 
 
-# ==============================================================================
-# CONSTANTES
-# ==============================================================================
+# =============================================================================
+# REQUIRED MODULES
+# =============================================================================
+                     
+# Files system management
+# Use to create 'output' and 'images' directories
+import os             
+# Use to scan the file system to find the CSV files in the 'input' directory
+import glob  
+# Use to compute the log10 of bacteria quantity
+import math  
+# Use to generate a jitter for the points
+import random                  
+# Use to generate and to save all the graphs
+import matplotlib.pyplot as plt  
+
+
+# =============================================================================
+# CONSTANTS
+# =============================================================================
+
 INPUT_DIR = 'input'
 OUTPUT_DIR = 'output'
 IMAGES_DIR = 'images'
 CSV_SEPARATOR = ';'
-SACRIFICE_AGE_DAYS = 21        # Les souris sont sacrifiées à 21 jours de vie pour prélever les organes (iléon/caecum)
+      
+# Mice are sacrifed after 21 days of living to harvest their organs 
+# (ileum/caecum)
+SACRIFICE_AGE_DAYS = 21 
 
-
-# ==============================================================================
-# FONCTIONS D'EXTRACTION ET DE FILTRAGE DES DONNÉES
-# ==============================================================================
+# =============================================================================
+# FUNCTIONS TO EXTRACT AND FILTER THE DATA
+# =============================================================================
 
 def filter_treatment_and_site(filepath):
     """
-    Lit le fichier CSV brut ligne par ligne et sépare les lignes dans 6 listes distinctes
-    selon le traitement ('antibiotic' vs 'placebo') et le site de prélèvement ('fecal'/'colon', 'ileum', 'caecum').
+    Reads the raw CSV file line by line and separates the lines into 6 distinct
+    lists based on the treatment ('antibiotic' vs 'placebo') and the sampling
+    site ('fecal'/'colon', 'ileum', 'caecum').
     """
-    # Initialisation des listes vides pour le groupe traité par antibiotiques
+    # Inisialize the empty lists for the antibiotic group
     abx_fecal = []
     abx_ileum = []
     abx_caecum = []
 
-    # Initialisation des listes vides pour le groupe placebo (contrôle)
+    # Inisialize the empty lists for the placebo group (reference)
     placebo_fecal = []
     placebo_ileum = []
     placebo_caecum = []
 
-    # Ouverture du fichier CSV en lecture avec encodage UTF-8
-    with open(filepath, 'r', encoding='utf-8') as f:
-        # Lit et ignore la première ligne qui contient les noms des colonnes
+    # Open the CSV file in read mode
+    with open(filepath, 'r') as f:
+        
+        # Read and discard the first line (column name)
         f.readline()
 
-        # Parcourt chaque ligne suivante du fichier
+        # Parse the file line by line
         for line in f:
-            # Supprime les espaces inutiles et les sauts de ligne au début et à la fin
+            
+            # Remove the useless spaces and CR
             line = line.strip()
 
-            # Ignore les lignes complètement vides pour éviter les erreurs d'index
+            # Ignore the empty lines to avoid the errors index
             if line != '':
-                # Découpe la ligne en une liste de colonnes grâce au séparateur ';'
+                
+                # Split the line to a column list by ';'
                 data = line.split(CSV_SEPARATOR)
 
-                # Récupère et met en minuscules le traitement (colonne 2) et le site anatomique (colonne 8)
+                # Read and convert in lower case of the traitment and the 
+                # anatomical site
                 treatment = data[2].strip().lower()
                 site = data[8].strip().lower()
 
-                # Range la ligne dans la bonne liste selon le traitement et le site
+                # Place the line in the good list based on the treatment and
+                # the site
                 if treatment == 'antibiotic':
                     if site in ('fecal', 'colon'):
                         abx_fecal.append(data)
@@ -72,32 +90,35 @@ def filter_treatment_and_site(filepath):
                     elif site == 'caecum':
                         placebo_caecum.append(data)
 
-    # Retourne les 6 listes séparées sous forme de tuple
+    # Return the lists as a tuple 
     return abx_fecal, abx_ileum, abx_caecum, placebo_fecal, placebo_ileum, placebo_caecum
 
 
 def prepare_fecal_data(abx_fecal, placebo_fecal):
     """
-    Transforme les lignes fécales brutes en un jeu de données propre pour le graphique de zone temporelle.
-    Extrait : mouse_id, treatment, experimental_day et log10(counts_live_bacteria).
+    Transforms raw fecal data rows into a clean dataset for the temporal area
+    chart. Extracts: mouse_id, treatment, experimental_day, and
+    log10(counts_live_bacteria).
     """
     fecal_filtered = []
-    # Fusionne les deux groupes de traitement dans une seule liste pour tout traiter d'un coup
+    
+    # Merge the two treatment groups into a single list to process in once
     all_fecal = abx_fecal + placebo_fecal
 
     for row in all_fecal:
-        # Colonne 1 : Identifiant unique de la souris
+        # Column 1 : Mouse indentifier
         mouse_id = row[1].strip()
-        # Colonne 2 : Nom du traitement ('Antibiotic' ou 'Placebo')
+        # Column  2 : Treatment ('Antibiotic' or 'Placebo')
         treatment = row[2].strip()
-        # Colonne 5 : Jour relatif d'expérience (ex : -7, -3, 0, 1) converti en entier
+        # Column  5 : Relative day of experience (ex : -7, -3, 0, 1) convert 
+        # to integer
         exp_day = int(row[5])
-        # Colonne 9 : Nombre de bactéries vivantes ; remplace la virgule décimale par un point avant conversion en float
+        # Column  9 : Bacteria number in float
         counts = float(row[9].replace(',', '.'))
-        # Calcule le log10 ; sécurité si counts <= 0 pour éviter un plantage mathématique
+        # log10 computation (to catch the case : counts <= 0) maths issues
         log_counts = math.log10(counts) if counts > 0 else 0.0
 
-        # Ajoute la ligne formatée à la liste de sortie
+        # Add the format line to the output list
         fecal_filtered.append([mouse_id, treatment, exp_day, log_counts])
 
     return fecal_filtered
@@ -105,26 +126,29 @@ def prepare_fecal_data(abx_fecal, placebo_fecal):
 
 def prepare_organ_data(abx_organ, placebo_organ):
     """
-    Filtre les lignes d'organes (Iléon ou Caecum) pour ne garder que les souris sacrifiées au jour 21,
-    et extrait uniquement leur traitement et leur log10(counts_live_bacteria).
+    Filter the organ rows (Ileum or Cecum) to retain only the mice sacrificed
+    on day 21, and extract solely their treatment and 
+    log10(counts_live_bacteria).
     """
     organ_filtered = []
-    # Fusionne les lignes Antibiotique et Placebo pour l'organe concerné
+    
+    # Merge the antibiotic and placebo lines by organs
     all_organ = abx_organ + placebo_organ
 
     for row in all_organ:
-        # Colonne 6 : Âge absolu de la souris en jours
+        
+        # Column 6 : Absolute age of the mouse in days
         age_days = int(row[6])
 
-        # Ne conserve que les mesures effectuées le jour du sacrifice (21 jours de vie)
+        # Keep only the measures done the 21th day
         if age_days == SACRIFICE_AGE_DAYS:
             treatment = row[2].strip()
-            # Convertit la quantité de bactéries vivantes (chaîne avec virgule) en nombre décimal (float)
+            # Float conversion of the bacteria alive quantity
             counts = float(row[9].replace(',', '.'))
-            # Applique la transformation logarithmique en toute sécurité
+            # Apply the log10
             log_counts = math.log10(counts) if counts > 0 else 0.0
 
-            # L'identifiant de la souris n'est pas nécessaire pour les diagrammes en boîte, uniquement traitement et valeur
+            # Remove the mouse identifier before graph generation
             organ_filtered.append([treatment, log_counts])
 
     return organ_filtered
@@ -132,27 +156,29 @@ def prepare_organ_data(abx_organ, placebo_organ):
 
 def export_csv(filepath, headers, rows):
     """
-    Écrit une liste de lignes traitées dans un fichier CSV séparé par des points-virgules avec une ligne d'en-tête.
+    Writes a list of processed rows to a semicolon-delimited CSV file,
+    including a header row.
     """
     with open(filepath, 'w', encoding='utf-8') as f:
-        # Écrit les noms des colonnes sur la première ligne
+        
+        # Write the column name in the first line
         f.write(CSV_SEPARATOR.join(headers) + '\n')
 
-        # Écrit chaque ligne de données sur une nouvelle ligne
+        # Write each data line on a new line
         for row in rows:
             f.write(CSV_SEPARATOR.join(str(item) for item in row) + '\n')
 
 
 # ==============================================================================
-# FONCTIONS DE CALCUL STATISTIQUE ET DE TRACÉ DES GRAPHIQUES
+# METHODE TO PERFORM A STATIC COMPUTATION AND A GRAPH GENERATION
 # ==============================================================================
 
 def compute_daily_stats(fecal_data, target_treatment):
     """
-    Regroupe les valeurs log10 fécales par jour expérimental pour un traitement donné,
-    puis calcule le minimum, le maximum et la moyenne pour chaque jour.
+    Groups the fecal log10 values ​​by experimental day for a given treatment,
+    then calculates the minimum, maximum, and mean for each day.
     """
-    # Dictionnaire associant chaque jour expérimental (int) -> liste des valeurs log10 (floats)
+    # Dictionary to sort all log10 values by experimental days
     values_by_day = {}
 
     for row in fecal_data:
@@ -160,19 +186,19 @@ def compute_daily_stats(fecal_data, target_treatment):
         day = row[2]
         log_val = row[3]
 
-        # Filtre les lignes correspondant au traitement demandé ('antibiotic' ou 'placebo')
+        # Filter the ligne in function of treatment ('antibiotic' or 'placebo')
         if treatment == target_treatment.lower():
             if day not in values_by_day:
                 values_by_day[day] = []
             values_by_day[day].append(log_val)
 
-    # Trie les jours dans l'ordre chronologique pour tracer les courbes dans le bon sens sur l'axe X
+    # Chronologic sort of the days (abscissa) to prepare the graph generation
     sorted_days = sorted(values_by_day.keys())
     min_vals = []
     max_vals = []
     mean_vals = []
 
-    # Calcule les statistiques (min, max, moyenne) pour chaque jour
+    # Statistic computation by days
     for day in sorted_days:
         vals = values_by_day[day]
         min_vals.append(min(vals))
@@ -184,38 +210,42 @@ def compute_daily_stats(fecal_data, target_treatment):
 
 def plot_fecal_graph(fecal_data, output_path):
     """
-    Crée et sauvegarde le graphique en zone entre deux courbes (min à max)
-    avec une courbe moyenne en pointillés pour les groupes Antibiotique (rouge) et Placebo (bleu).
+    Create and save a chart showing the area between two curves (min to max),
+    with a dashed mean curve, for the Antibiotic (red) and Placebo (blue) 
+    groups.
     """
-    # Calcule les séries quotidiennes min, max et moyenne pour les deux groupes
+    # Compute the min, max and average daily series per groups
     abx_days, abx_min, abx_max, abx_mean = compute_daily_stats(fecal_data, 'Antibiotic')
     plc_days, plc_min, plc_max, plc_mean = compute_daily_stats(fecal_data, 'Placebo')
 
-    # Crée une nouvelle figure vierge
+    # Create a new blanck figure
     plt.figure(figsize=(8, 6))
 
-    # Trace le groupe Antibiotique en rouge (zone colorée min-max + contours + moyenne en pointillés)
+    # Trace the antibiotic group in red 
+    # (color arear = variance, outlines = min and max, dashed line = average)
     if abx_days:
         plt.fill_between(abx_days, abx_min, abx_max, color='red', alpha=0.18)
         plt.plot(abx_days, abx_min, color='red', alpha=0.35, linewidth=0.8)
         plt.plot(abx_days, abx_max, color='red', alpha=0.35, linewidth=0.8)
         plt.plot(abx_days, abx_mean, color='red', linestyle=':', linewidth=1.2, alpha=0.7, label='Antibiotic')
 
-    # Trace le groupe Placebo en bleu (zone colorée min-max + contours + moyenne en pointillés)
+    # Trace the antibiotic group in blue 
+    # (color arear = variance, outlines = min and max, dashed line = average)
     if plc_days:
         plt.fill_between(plc_days, plc_min, plc_max, color='blue', alpha=0.18)
         plt.plot(plc_days, plc_min, color='blue', alpha=0.35, linewidth=0.8)
         plt.plot(plc_days, plc_max, color='blue', alpha=0.35, linewidth=0.8)
         plt.plot(plc_days, plc_mean, color='blue', linestyle=':', linewidth=1.2, alpha=0.7, label='Placebo')
 
-    # Configure le titre, les noms des axes avec unités, la grille en tirets et la légende
+    # Add the title, the axis name with units, the legend and a dotted grid
     plt.title('Fecal live bacteria', fontsize=14)
     plt.xlabel('Washout day', fontsize=11)
     plt.ylabel('log10(live bacteria/wet g)', fontsize=11)
     plt.grid(True, linestyle='--', color='gray', alpha=0.7)
     plt.legend(loc='center right')
 
-    # Ajuste proprement les marges, sauvegarde l'image sur le disque en haute définition (300 DPI) et ferme la figure
+    # Adjust the margines, save the picture (quality = 300 DPI) and close the
+    # figure
     plt.tight_layout()
     plt.savefig(output_path, dpi=300)
     plt.close()
@@ -223,95 +253,98 @@ def plot_fecal_graph(fecal_data, output_path):
 
 def plot_organ_boxplot(organ_data, title, output_path):
     """
-    Crée et sauvegarde un diagramme en boîte comparant la dispersion bactérienne entre Placebo (bleu)
-    et Antibiotique/ABX (rouge) dans un organe (Iléon ou Caecum), en affichant chaque point individuel.
+    Create and save a box plot comparing bacterial dispersion between Placebo
+    (blue) and Antibiotic/ABX (red) in an organ (ileum or cecum), displaying
+    each individual data point.
     """
-    # Sépare les valeurs log10 en deux listes selon le traitement
+    
+    # Split the log10 values in two lists par the treatment
     placebo_vals = [row[1] for row in organ_data if row[0].strip().lower() == 'placebo']
     abx_vals = [row[1] for row in organ_data if row[0].strip().lower() == 'antibiotic']
 
-    # Crée une nouvelle figure vierge
+    # Create a new blanck figure
     plt.figure(figsize=(8, 6))
 
-    # Trace les diagrammes en boîte aux positions X=1 (Placebo) et X=2 (ABX)
+    # Trace the digram box in the positions : X=1 (Placebo) and X=2 (ABX)
     box = plt.boxplot(
         [placebo_vals, abx_vals],
         positions=[1, 2],
         widths=0.18,
-        patch_artist=True,                           # Active le remplissage coloré des boîtes
-        showfliers=False,                            # Masque les points aberrants par défaut (on affiche tous les points manuellement)
+        patch_artist=True,                  # Enable the color fill in the box
+        showfliers=False,                   # Mask the artifact by default
         medianprops=dict(color='gray', linewidth=1.2),
         whiskerprops=dict(color='gray', linewidth=1.0),
-        capprops=dict(color='gray', linewidth=1.0)
-    )
+        capprops=dict(color='gray', linewidth=1.0))
 
-    # Applique les mêmes couleurs cohérentes (bleu pour Placebo, rouge pour Antibiotique) aux boîtes
+    # Set the color box rules (blue = Placebo and red = Antibiotic)
     colors = ['blue', 'red']
     for patch, color in zip(box['boxes'], colors):
         patch.set_facecolor(color)
         patch.set_edgecolor(color)
         patch.set_alpha(0.25)
 
-    # Ajoute un léger décalage horizontal aléatoire (jitter) pour éviter que les points ne se superposent
-    random.seed(42)  # Graine fixe pour que les points soient toujours placés au même endroit à chaque lancement
+    # Add a horizontal jitter to avoid a point overlay
+    random.seed(42)         # Fix a seed to have a deterministic point location
     jitter_plc = [1 + random.uniform(-0.04, 0.04) for _ in placebo_vals]
     jitter_abx = [2 + random.uniform(-0.04, 0.04) for _ in abx_vals]
 
-    # Superpose chaque mesure individuelle de souris sous forme de point semi-transparent
+    # Overlay each individual measures by mice
     plt.scatter(jitter_abx, abx_vals, color='red', alpha=0.28, s=45, label='ABX', zorder=3)
     plt.scatter(jitter_plc, placebo_vals, color='blue', alpha=0.28, s=45, label='Placebo', zorder=3)
 
-    # Configure le titre, les noms des axes avec unités, les graduations, la grille et la légende
+    # Add the title, the axis name with units, the legend and a dotted grid
     plt.title(title, fontsize=14)
     plt.xlabel('Treatment', fontsize=11)
     plt.ylabel('log10(live bacteria/wet g)', fontsize=11)
-    plt.xticks([1, 2], ['', ''])  # Masque le texte sous les graduations X car la légende identifie déjà les groupes
+    plt.xticks([1, 2], ['', ''])  # Hidden the groups name under graduations, color identify themself
     plt.xlim(0.5, 2.5)
     plt.grid(True, linestyle='--', color='gray', alpha=0.7)
     plt.legend(loc='center right')
 
-    # Ajuste proprement les marges, sauvegarde l'image sur le disque en haute définition (300 DPI) et ferme la figure
+    # Adjust the margines, save the picture (quality = 300 DPI) and close the
+    # figure
     plt.tight_layout()
     plt.savefig(output_path, dpi=300)
     plt.close()
 
 
 # ==============================================================================
-# POINT D'ENTRÉE DU PROGRAMME PRINCIPAL
+# MAIN
 # ==============================================================================
 
 def main():
     """
-    Orchestre l'ensemble du déroulement du programme :
-    1. Vérifie et crée les dossiers de sortie.
-    2. Trouve le fichier CSV d'entrée.
-    3. Filtre et transforme les données brutes.
-    4. Exporte les 3 fichiers CSV filtrés.
-    5. Génère et sauvegarde les 3 graphiques correspondants.
+    Orchestrates the entire program workflow:
+    1. Verifies and creates output directories.
+    2. Locates the input CSV file.
+    3. Filters and transforms the raw data.
+    4. Exports the 3 filtered CSV files.
+    5. Generates and saves the 3 corresponding charts.
     """
-    # Étape 1 : Crée les dossiers 'output/' et 'images/' s'ils n'existent pas encore
+    # Step 1 : Craet the 'output/' and 'images/' directories if needed
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     os.makedirs(IMAGES_DIR, exist_ok=True)
 
-    # Étape 2 : Recherche n'importe quel fichier .csv dans le dossier 'input/'
+    # Step 2 : Search all CSV files in the 'input/' directory
     csv_files = glob.glob(os.path.join(INPUT_DIR, '*.csv'))
     if not csv_files:
         print(f"Error: No CSV file found in the '{INPUT_DIR}' folder.")
         return
 
-    # Sélectionne le premier fichier CSV trouvé
+    # Select the first CSV file found
     filepath = csv_files[0]
     print(f"Processing file: {filepath}")
 
-    # Étape 3a : Lit le CSV brut et sépare les lignes par traitement et par site anatomique
+    # Step 3a : Read the raw CSV and split the lines per treatment and
+    # anatomcal site
     abx_fecal, abx_ileum, abx_caecum, placebo_fecal, placebo_ileum, placebo_caecum = filter_treatment_and_site(filepath)
 
-    # Étape 3b : Construit les jeux de données propres avec transformation log10 pour chacun des 3 graphiques
+    # Step 3b : Build the data set with log10 transformation for each graph
     fecal_data = prepare_fecal_data(abx_fecal, placebo_fecal)
     ileal_data = prepare_organ_data(abx_ileum, placebo_ileum)
     caecal_data = prepare_organ_data(abx_caecum, placebo_caecum)
 
-    # Étape 4 : Exporte les 3 jeux de données filtrés sous forme de fichiers CSV dans 'output/'
+    # Step 4 : Export the data set in CSV file under the 'ouput' directory
     export_csv(
         os.path.join(OUTPUT_DIR, 'fecal_filtered_data.csv'),
         ['mouse_id', 'treatment', 'experimental_day', 'log10_live_bacteria'],
@@ -328,7 +361,7 @@ def main():
         caecal_data
     )
 
-    # Étape 5 : Génère et sauvegarde les 3 graphiques dans 'images/'
+    # Step 5 : Generate and save the graphs under the 'image' directory
     plot_fecal_graph(fecal_data, os.path.join(IMAGES_DIR, 'fecal_live_bacteria.png'))
     plot_organ_boxplot(ileal_data, 'Ileal live bacteria', os.path.join(IMAGES_DIR, 'ileal_live_bacteria.png'))
     plot_organ_boxplot(caecal_data, 'Caecal live bacteria', os.path.join(IMAGES_DIR, 'caecal_live_bacteria.png'))
@@ -336,6 +369,6 @@ def main():
     print(f"Done! Filtered CSVs saved in '{OUTPUT_DIR}/' and plots saved in '{IMAGES_DIR}/'.")
 
 
-# Exécute main() uniquement lorsque ce script est lancé directement (et non importé comme module)
+# Run the main()
 if __name__ == '__main__':
     main()
