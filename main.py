@@ -10,9 +10,7 @@ import os
 # Use to scan the file system to find the CSV files in the 'input' directory
 import glob  
 # Use to compute the log10 of bacteria quantity
-import math  
-# Use to generate a jitter for the points
-import random                  
+import math                    
 # Use to generate and to save all the graphs
 import matplotlib.pyplot as plt  
 
@@ -271,32 +269,24 @@ def plot_organ_boxplot(organ_data, title, output_path):
         positions=[1, 2],
         widths=0.18,
         patch_artist=True,                  # Enable the color fill in the box
-        showfliers=False,                   # Mask the artifact by default
+        showfliers=True,                   
         medianprops=dict(color='gray', linewidth=1.2),
         whiskerprops=dict(color='gray', linewidth=1.0),
         capprops=dict(color='gray', linewidth=1.0))
 
     # Set the color box rules (blue = Placebo and red = Antibiotic)
     colors = ['blue', 'red']
-    for patch, color in zip(box['boxes'], colors):
+    for patch, color,lbl in zip(box['boxes'], colors,labels):
         patch.set_facecolor(color)
         patch.set_edgecolor(color)
-        patch.set_alpha(0.25)
-
-    # Add a horizontal jitter to avoid a point overlay
-    random.seed(42)         # Fix a seed to have a deterministic point location
-    jitter_plc = [1 + random.uniform(-0.04, 0.04) for _ in placebo_vals]
-    jitter_abx = [2 + random.uniform(-0.04, 0.04) for _ in abx_vals]
-
-    # Overlay each individual measures by mice
-    plt.scatter(jitter_abx, abx_vals, color='red', alpha=0.28, s=45, label='ABX', zorder=3)
-    plt.scatter(jitter_plc, placebo_vals, color='blue', alpha=0.28, s=45, label='Placebo', zorder=3)
+        patch.set_alpha(0.35)
+        patch.set_label(lbl)
 
     # Add the title, the axis name with units, the legend and a dotted grid
     plt.title(title, fontsize=14)
     plt.xlabel('Treatment', fontsize=11)
     plt.ylabel('log10(live bacteria/wet g)', fontsize=11)
-    plt.xticks([1, 2], ['', ''])  # Hidden the groups name under graduations, color identify themself
+    plt.xticks([1, 2], ['Placebo', 'ABX'])  # Hidden the groups name under graduations, color identify themself
     plt.xlim(0.5, 2.5)
     plt.grid(True, linestyle='--', color='gray', alpha=0.7)
     plt.legend(loc='center right')
