@@ -273,9 +273,13 @@ def plot_organ_boxplot(organ_data, title, output_path):
         medianprops=dict(color='gray', linewidth=1.2),
         whiskerprops=dict(color='gray', linewidth=1.0),
         capprops=dict(color='gray', linewidth=1.0))
+    
+    plt.scatter([1] * len(placebo_vals), placebo_vals, color='blue', alpha=0.7, zorder=3)
+    plt.scatter([2] * len(abx_vals), abx_vals, color='red', alpha=0.7, zorder=3)
 
     # Set the color box rules (blue = Placebo and red = Antibiotic)
     colors = ['blue', 'red']
+    labels = ['Placebo','ABX']
     for patch, color,lbl in zip(box['boxes'], colors,labels):
         patch.set_facecolor(color)
         patch.set_edgecolor(color)
